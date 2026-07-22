@@ -1,0 +1,6 @@
+anthropic
+flask
+youtube-transcript-api
+scikit-learn
+python-dotenv
+gunicorn

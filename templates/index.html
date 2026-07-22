@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>YouTube Video Q&A</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f5f5f5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 24px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    header { text-align: center; }
+    header h1 { font-size: 26px; font-weight: 700; color: #111; margin-bottom: 6px; }
+    header p { font-size: 14px; color: #6b7280; }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      border: 1px solid #e5e7eb;
+      padding: 20px;
+    }
+
+    .url-row { display: flex; gap: 10px; }
+
+    input[type="text"] {
+      flex: 1;
+      padding: 11px 14px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input[type="text"]:focus { border-color: #ef4444; }
+
+    .btn {
+      padding: 11px 22px;
+      background: #ef4444;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.2s;
+    }
+    .btn:hover { background: #dc2626; }
+    .btn:disabled { background: #fca5a5; cursor: not-allowed; }
+
+    .status {
+      font-size: 13px;
+      margin-top: 10px;
+      display: none;
+    }
+    .status.success { color: #16a34a; }
+    .status.error { color: #dc2626; }
+
+    /* Chat */
+    .chat-card {
+      display: none;
+      flex-direction: column;
+      height: 440px;
+    }
+
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .message {
+      max-width: 85%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+    .message.user {
+      align-self: flex-end;
+      background: #ef4444;
+      color: white;
+      border-bottom-right-radius: 4px;
+    }
+    .message.assistant {
+      align-self: flex-start;
+      background: #f3f4f6;
+      color: #111;
+      border-bottom-left-radius: 4px;
+    }
+    .message.system {
+      align-self: center;
+      background: none;
+      color: #9ca3af;
+      font-size: 13px;
+    }
+
+    .thinking {
+      align-self: flex-start;
+      color: #9ca3af;
+      font-size: 13px;
+      font-style: italic;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      padding: 12px;
+      border-top: 1px solid #e5e7eb;
+    }
+
+    .input-row input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+    }
+    .input-row input:focus { border-color: #ef4444; }
+    .input-row input:disabled { background: #f9fafb; }
+
+    .input-row button {
+      padding: 10px 18px;
+      background: #ef4444;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .input-row button:disabled { background: #fca5a5; cursor: not-allowed; }
+
+    .loading {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #6b7280;
+      margin-top: 8px;
+    }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid #e5e7eb;
+      border-top-color: #ef4444;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>▶ YouTube Video Q&A</h1>
+      <p>Load any YouTube video and ask questions about it</p>
+    </header>
+
+    <!-- URL Input -->
+    <div class="card">
+      <div class="url-row">
+        <input type="text" id="urlInput" placeholder="https://www.youtube.com/watch?v=..." onkeydown="if(event.key==='Enter') loadVideo()"/>
+        <button class="btn" id="loadBtn" onclick="loadVideo()">Load Video</button>
+      </div>
+      <div class="loading" id="loadingSpinner">
+        <div class="spinner"></div>
+        Fetching transcript...
+      </div>
+      <div class="status" id="status"></div>
+    </div>
+
+    <!-- Chat -->
+    <div class="card chat-card" id="chatCard">
+      <div class="messages" id="messages">
+        <div class="message system" id="welcomeMsg"></div>
+      </div>
+      <div class="input-row">
+        <input
+          type="text"
+          id="questionInput"
+          placeholder="Ask anything about the video..."
+          disabled
+          onkeydown="if(event.key==='Enter') askQuestion()"
+        />
+        <button id="askBtn" onclick="askQuestion()" disabled>Ask</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let videoLoaded = false;
+
+    async function loadVideo() {
+      const url = document.getElementById('urlInput').value.trim();
+      const loadBtn = document.getElementById('loadBtn');
+      const status = document.getElementById('status');
+      const spinner = document.getElementById('loadingSpinner');
+
+      if (!url) return;
+
+      status.style.display = 'none';
+      spinner.style.display = 'flex';
+      loadBtn.disabled = true;
+
+      try {
+        const res = await fetch('/load', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          status.textContent = '✗ ' + data.error;
+          status.className = 'status error';
+          status.style.display = 'block';
+          return;
+        }
+
+        status.textContent = `✓ Loaded — ${data.words} words, ${data.chunks} chunks`;
+        status.className = 'status success';
+        status.style.display = 'block';
+
+        // Show chat
+        const chatCard = document.getElementById('chatCard');
+        chatCard.style.display = 'flex';
+        document.getElementById('welcomeMsg').textContent = `Video loaded! Ask me anything about it.`;
+        document.getElementById('questionInput').disabled = false;
+        document.getElementById('askBtn').disabled = false;
+        document.getElementById('questionInput').focus();
+        videoLoaded = true;
+
+      } catch (err) {
+        status.textContent = '✗ Could not connect to server.';
+        status.className = 'status error';
+        status.style.display = 'block';
+      } finally {
+        spinner.style.display = 'none';
+        loadBtn.disabled = false;
+      }
+    }
+
+    async function askQuestion() {
+      if (!videoLoaded) return;
+
+      const input = document.getElementById('questionInput');
+      const question = input.value.trim();
+      if (!question) return;
+
+      input.value = '';
+      addMessage('user', question);
+
+      const thinking = document.createElement('div');
+      thinking.className = 'thinking';
+      thinking.textContent = 'Thinking...';
+      document.getElementById('messages').appendChild(thinking);
+      scrollToBottom();
+
+      document.getElementById('askBtn').disabled = true;
+      input.disabled = true;
+
+      try {
+        const res = await fetch('/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question })
+        });
+        const data = await res.json();
+        thinking.remove();
+        addMessage('assistant', data.answer || data.error);
+      } catch {
+        thinking.remove();
+        addMessage('assistant', 'Error connecting to server.');
+      } finally {
+        document.getElementById('askBtn').disabled = false;
+        input.disabled = false;
+        input.focus();
+      }
+    }
+
+    function addMessage(role, text) {
+      const el = document.createElement('div');
+      el.className = `message ${role}`;
+      el.textContent = text;
+      document.getElementById('messages').appendChild(el);
+      scrollToBottom();
+    }
+
+    function scrollToBottom() {
+      const msgs = document.getElementById('messages');
+      msgs.scrollTop = msgs.scrollHeight;
+    }
+  </script>
+</body>
+</html>
